@@ -13,14 +13,18 @@ struct Chunk {
 
 struct VertexOut {
   @builtin(position) position: vec4f,
+  @location(0) @interpolate(flat) chunkIndex: u32, 
   @location(1) chunkUv: vec2f,
 }
 
 @group(0) @binding(0) var<uniform> uniform: Uniform;
-@group(0) @binding(1) var<storage, read> chunk: Chunk;
+@group(0) @binding(1) var<storage, read> chunks: array<Chunk>;
 
 @vertex
-fn vertex_main(@builtin(vertex_index) vertexIndex: u32) -> VertexOut {
+fn vertex_main(
+  @builtin(instance_index) instanceIndex: u32,
+  @builtin(vertex_index) vertexIndex: u32,
+) -> VertexOut {
   let chunkUvs = array(
     vec2f(0.0, 1.0),
     vec2f(0.0, 0.0),
@@ -29,8 +33,9 @@ fn vertex_main(@builtin(vertex_index) vertexIndex: u32) -> VertexOut {
     vec2f(1.0, 1.0),
     vec2f(1.0, 0.0),
   );
-
   let chunkUv = chunkUvs[vertexIndex];
+
+  let chunk = chunks[instanceIndex];
 
   var output: VertexOut;
   output.position = vec4f(
@@ -40,6 +45,7 @@ fn vertex_main(@builtin(vertex_index) vertexIndex: u32) -> VertexOut {
       * uniform.chunkRenderedSize,
     0.0, 1.0
   );
+  output.chunkIndex = instanceIndex;
   output.chunkUv = chunkUv;
 
   return output;
@@ -47,6 +53,8 @@ fn vertex_main(@builtin(vertex_index) vertexIndex: u32) -> VertexOut {
 
 @fragment
 fn fragment_main(fragData: VertexOut) -> @location(0) vec4f {
+  let chunk = chunks[fragData.chunkIndex];
+
   let tileX = min(u32(fragData.chunkUv.x * f32(CHUNK_SIZE)), CHUNK_SIZE - 1);
   let tileY = min(u32(fragData.chunkUv.y * f32(CHUNK_SIZE)), CHUNK_SIZE - 1);
   let tileIndex = tileY * CHUNK_SIZE + tileX;

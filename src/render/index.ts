@@ -67,22 +67,31 @@ export class Renderer {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const chunkData = new Int32Array(2 + 16 * 16);
-    for (let i = 0; i < 16 * 16; i++) {
-      chunkData[i + 2] = 50 + Math.random() * 50;
+    const nChunks = 4;
+    const chunkDataSize = 2 + 16 * 16;
+
+    const chunksData = new Int32Array(nChunks * chunkDataSize);
+    let n = 0;
+    for (let x = -1; x <= 0; x++) {
+      for (let y = -1; y <= 0; y++) {
+        const chunkData = chunksData.subarray(n++ * chunkDataSize);
+        for (let i = 0; i < 16 * 16; i++) {
+          chunkData[i + 2] = 50 + Math.random() * 50;
+        }
+
+        chunkData[0] = x;
+        chunkData[1] = y;
+
+        chunkData[2] = 0;
+        chunkData[257] = 255;
+      }
     }
 
-    chunkData[0] = -1;
-    chunkData[1] = -1;
-
-    chunkData[2] = 0;
-    chunkData[257] = 255;
-
     const chunkBuffer = gpuDevice.createBuffer({
-      size: chunkData.byteLength,
+      size: chunksData.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
-    gpuDevice.queue.writeBuffer(chunkBuffer, 0, chunkData);
+    gpuDevice.queue.writeBuffer(chunkBuffer, 0, chunksData);
 
     this.bindGroup = gpuDevice.createBindGroup({
       layout: this.renderPipeline.getBindGroupLayout(0),
@@ -124,7 +133,7 @@ export class Renderer {
     const passEncoder = commandEncoder.beginRenderPass(this.renderPassDescriptor);
     passEncoder.setPipeline(this.renderPipeline);
     passEncoder.setBindGroup(0, this.bindGroup);
-    passEncoder.draw(6);
+    passEncoder.draw(6, 4);
     passEncoder.end();
 
     this.gpuDevice.queue.submit([commandEncoder.finish()]);
