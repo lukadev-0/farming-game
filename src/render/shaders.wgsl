@@ -1,0 +1,56 @@
+const CHUNK_SIZE: u32 = 16;
+const TILES_PER_CHUNK = CHUNK_SIZE * CHUNK_SIZE;
+
+struct Uniform {
+  resolution: vec2u,
+  chunkRenderedSize: f32,
+}
+
+struct Chunk {
+  position: vec2i,
+  tiles: array<u32, TILES_PER_CHUNK>,
+}
+
+struct VertexOut {
+  @builtin(position) position: vec4f,
+  @location(1) chunkUv: vec2f,
+}
+
+@group(0) @binding(0) var<uniform> uniform: Uniform;
+@group(0) @binding(1) var<storage, read> chunk: Chunk;
+
+@vertex
+fn vertex_main(@builtin(vertex_index) vertexIndex: u32) -> VertexOut {
+  let chunkUvs = array(
+    vec2f(0.0, 1.0),
+    vec2f(0.0, 0.0),
+    vec2f(1.0, 0.0),
+    vec2f(0.0, 1.0),
+    vec2f(1.0, 1.0),
+    vec2f(1.0, 0.0),
+  );
+
+  let chunkUv = chunkUvs[vertexIndex];
+
+  var output: VertexOut;
+  output.position = vec4f(
+    (vec2f(chunk.position) + chunkUv)
+      * vec2f(1.0, -1.0)
+      / vec2f(uniform.resolution)
+      * uniform.chunkRenderedSize,
+    0.0, 1.0
+  );
+  output.chunkUv = chunkUv;
+
+  return output;
+}
+
+@fragment
+fn fragment_main(fragData: VertexOut) -> @location(0) vec4f {
+  let tileX = min(u32(fragData.chunkUv.x * f32(CHUNK_SIZE)), CHUNK_SIZE - 1);
+  let tileY = min(u32(fragData.chunkUv.y * f32(CHUNK_SIZE)), CHUNK_SIZE - 1);
+  let tileIndex = tileY * CHUNK_SIZE + tileX;
+  let tile = chunk.tiles[tileIndex];
+
+  return vec4f(f32(tile) / 255.0, 0.0, 0.0, 1.0);
+}

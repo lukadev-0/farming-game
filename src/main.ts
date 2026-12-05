@@ -1,10 +1,12 @@
+import "./main.css";
+
 await main();
 
 async function main() {
   const statusText = document.createElement("div");
-  document.body.appendChild(statusText);
-
+  statusText.className = "status-text";
   statusText.textContent = "Initializing GPU...";
+  document.body.appendChild(statusText);
 
   let gpuDevice: GPUDevice;
   try {
