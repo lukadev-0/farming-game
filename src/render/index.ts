@@ -1,9 +1,10 @@
+import { Chunk, TILES_PER_CHUNK, type ChunkData } from "../world";
 import { shadersText } from "./shaders";
 import { createTileTextureAtlas } from "./textures";
-import { createNoise2D } from "simplex-noise";
 
 const UNIFORM_SIZE = 16;
 const CHUNK_RENDERED_SIZE = 500;
+const CHUNK_DATA_SIZE = 8 + TILES_PER_CHUNK;
 
 const TILE_TEXTURE_ATLAS = await createTileTextureAtlas();
 
@@ -19,6 +20,10 @@ export class Renderer {
 
   private bindGroup: GPUBindGroup;
   private uniformBuffer: GPUBuffer;
+  private chunksBuffer: GPUBuffer;
+  private chunksLength: number = 16;
+  private loadedChunks: Set<bigint> = new Set();
+  private freeChunkSlots: number[] = Array.from({ length: this.chunksLength }, (_, i) => i);
 
   constructor(gpuDevice: GPUDevice, canvas: HTMLCanvasElement) {
     const canvasContext = canvas.getContext("webgpu");
@@ -71,43 +76,10 @@ export class Renderer {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const nChunks = 4;
-    const chunkDataSize = 2 + 16 * 16;
-
-    const chunksData = new Int32Array(nChunks * chunkDataSize);
-    const generateNoise = createNoise2D();
-    let n = 0;
-    for (let chunkX = -1; chunkX <= 0; chunkX++) {
-      for (let chunkY = -1; chunkY <= 0; chunkY++) {
-        const chunkData = chunksData.subarray(n++ * chunkDataSize);
-        chunkData[0] = chunkX;
-        chunkData[1] = chunkY;
-
-        let i = 0;
-        for (let tileY = 0; tileY < 16; tileY++) {
-          for (let tileX = 0; tileX < 16; tileX++) {
-            const x = chunkX * 16 + tileX;
-            const y = chunkY * 16 + tileY;
-
-            const scale = 0.03;
-            const noise = (generateNoise(x * scale, y * scale) + 1) / 2;
-
-            let tile = 3;
-            if (noise > 0.9) tile = 1;
-            else if (noise > 0.3) tile = 0;
-            else if (noise > 0.2) tile = 2;
-
-            chunkData[2 + i++] = tile;
-          }
-        }
-      }
-    }
-
-    const chunkBuffer = gpuDevice.createBuffer({
-      size: chunksData.byteLength,
+    this.chunksBuffer = gpuDevice.createBuffer({
+      size: this.chunksLength * CHUNK_DATA_SIZE,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
-    gpuDevice.queue.writeBuffer(chunkBuffer, 0, chunksData);
 
     const tileTextureAtlas = gpuDevice.createTexture({
       label: "tile atlas",
@@ -131,7 +103,7 @@ export class Renderer {
       layout: this.renderPipeline.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: this.uniformBuffer },
-        { binding: 1, resource: chunkBuffer },
+        { binding: 1, resource: this.chunksBuffer },
         { binding: 2, resource: sampler },
         { binding: 3, resource: tileTextureAtlas },
       ],
@@ -140,8 +112,26 @@ export class Renderer {
     this.resize(canvas.width, canvas.height);
   }
 
+  loadChunk(chunk: Chunk) {
+    const freeSlot = this.freeChunkSlots.pop();
+    if (freeSlot === undefined) return;
+
+    const bufferData = new ArrayBuffer(CHUNK_DATA_SIZE);
+    const bufferData_i32 = new Int32Array(bufferData);
+    const bufferData_u8 = new Uint8Array(bufferData);
+
+    bufferData_i32[0] = chunk.x;
+    bufferData_i32[1] = chunk.y;
+    bufferData_u8.set(chunk.data, 8);
+
+    console.log(freeSlot);
+    console.log(chunk.x, chunk.y);
+    console.log(bufferData_u8);
+    this.gpuDevice.queue.writeBuffer(this.chunksBuffer, freeSlot * CHUNK_DATA_SIZE, bufferData);
+  }
+
   resize(width: number, height: number) {
-    const scale = 3;
+    const scale = 2;
     width /= scale;
     height /= scale;
 
@@ -169,7 +159,7 @@ export class Renderer {
     const passEncoder = commandEncoder.beginRenderPass(this.renderPassDescriptor);
     passEncoder.setPipeline(this.renderPipeline);
     passEncoder.setBindGroup(0, this.bindGroup);
-    passEncoder.draw(6, 4);
+    passEncoder.draw(6, this.chunksLength);
     passEncoder.end();
 
     this.gpuDevice.queue.submit([commandEncoder.finish()]);

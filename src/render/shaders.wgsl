@@ -8,7 +8,7 @@ struct Uniform {
 
 struct Chunk {
   position: vec2i,
-  tiles: array<u32, TILES_PER_CHUNK>,
+  tiles: array<u32, TILES_PER_CHUNK / 4>,
 }
 
 struct VertexOut {
@@ -37,11 +37,11 @@ fn vertex_main(
   );
   let chunkUv = chunkUvs[vertexIndex];
 
-  let chunk = chunks[instanceIndex];
+  let chunkPosition = chunks[instanceIndex].position;
 
   var output: VertexOut;
   output.position = vec4f(
-    (vec2f(chunk.position) + chunkUv)
+    (vec2f(chunkPosition) + chunkUv)
       * vec2f(1.0, -1.0)
       / vec2f(uniform.resolution)
       * uniform.chunkRenderedSize,
@@ -55,12 +55,11 @@ fn vertex_main(
 
 @fragment
 fn fragment_main(fragData: VertexOut) -> @location(0) vec4f {
-  let chunk = chunks[fragData.chunkIndex];
-
   let tileX = min(u32(fragData.chunkUv.x * f32(CHUNK_SIZE)), CHUNK_SIZE - 1);
   let tileY = min(u32(fragData.chunkUv.y * f32(CHUNK_SIZE)), CHUNK_SIZE - 1);
   let tileIndex = tileY * CHUNK_SIZE + tileX;
-  let tile = chunk.tiles[tileIndex];
+
+  let tile = (chunks[fragData.chunkIndex].tiles[tileIndex / 4] >> (tileIndex % 4 * 8)) & 0xff;
 
   let tileTextureSize = 16.0;
   let tileAtlasDims = vec2f(textureDimensions(tileTextureAtlas));

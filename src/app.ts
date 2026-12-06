@@ -1,6 +1,12 @@
+import { createNoise2D } from "simplex-noise";
 import { Renderer } from "./render";
+import { CHUNK_SIZE, TILES_PER_CHUNK, World, type ChunkData } from "./world";
+
+const generateNoise = createNoise2D();
 
 export async function run(gpuDevice: GPUDevice) {
+  const world = new World();
+
   const canvas = document.createElement("canvas");
   document.body.appendChild(canvas);
 
@@ -22,9 +28,43 @@ export async function run(gpuDevice: GPUDevice) {
   });
   resizeObserver.observe(canvas);
 
+  for (let y = -2; y < 2; y++) {
+    for (let x = -2; x < 2; x++) {
+      const chunkData = generateChunk(x, y);
+      world.setChunk(x, y, chunkData);
+    }
+  }
+
   const onAnimationFrame = () => {
-    renderer.render();
     requestAnimationFrame(onAnimationFrame);
+    renderer.render();
+
+    for (const chunkIndex of world.dirtyChunks) {
+      const chunk = world.getChunkByIndex(chunkIndex);
+      if (chunk) {
+        renderer.loadChunk(chunk);
+      }
+    }
+    world.dirtyChunks.clear();
   };
   onAnimationFrame();
+}
+
+function generateChunk(chunkX: number, chunkY: number): ChunkData {
+  const data = new Uint8Array(TILES_PER_CHUNK);
+
+  let i = 0;
+  for (let tileY = 0; tileY < CHUNK_SIZE; tileY++) {
+    for (let tileX = 0; tileX < CHUNK_SIZE; tileX++) {
+      const x = chunkX * CHUNK_SIZE + tileX;
+      const y = chunkY * CHUNK_SIZE + tileY;
+
+      const scale = 0.1;
+      const noise = generateNoise(x * scale, y * scale);
+
+      data[i++] = Math.floor(noise * 2 + 2);
+    }
+  }
+
+  return data;
 }
