@@ -19,6 +19,8 @@ struct VertexOut {
 
 @group(0) @binding(0) var<uniform> uniform: Uniform;
 @group(0) @binding(1) var<storage, read> chunks: array<Chunk>;
+@group(0) @binding(2) var textureSampler: sampler;
+@group(0) @binding(3) var tileTextureAtlas: texture_2d<f32>;
 
 @vertex
 fn vertex_main(
@@ -60,5 +62,14 @@ fn fragment_main(fragData: VertexOut) -> @location(0) vec4f {
   let tileIndex = tileY * CHUNK_SIZE + tileX;
   let tile = chunk.tiles[tileIndex];
 
-  return vec4f(f32(tile) / 255.0, 0.0, 0.0, 1.0);
+  let tileTextureSize = 16.0;
+  let tileAtlasDims = vec2f(textureDimensions(tileTextureAtlas));
+  let tileAtlasCols = u32(tileAtlasDims.x / tileTextureSize);
+  let tileTexturePosition = vec2f(f32(tile % tileAtlasCols), f32(tile / tileAtlasCols));
+
+  let tileUv = (fract(fragData.chunkUv * f32(CHUNK_SIZE)) + tileTexturePosition)
+    / tileAtlasDims
+    * tileTextureSize;
+
+  return textureSample(tileTextureAtlas, textureSampler, tileUv);
 }

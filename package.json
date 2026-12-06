@@ -12,5 +12,8 @@
     "@typescript/lib-dom": "npm:@types/web",
     "typescript": "~7.0.2",
     "vite": "^8.4.1"
+  },
+  "dependencies": {
+    "simplex-noise": "^4.0.3"
   }
 }
