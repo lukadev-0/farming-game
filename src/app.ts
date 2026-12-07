@@ -28,8 +28,19 @@ export async function run(gpuDevice: GPUDevice) {
   });
   resizeObserver.observe(canvas);
 
-  for (let y = -2; y < 2; y++) {
-    for (let x = -2; x < 2; x++) {
+  const keysDown = new Set();
+  window.addEventListener("keydown", (e) => {
+    keysDown.add(e.code);
+  });
+  window.addEventListener("keyup", (e) => {
+    keysDown.delete(e.code);
+  });
+  window.addEventListener("blur", () => {
+    keysDown.clear();
+  });
+
+  for (let y = -4; y < 4; y++) {
+    for (let x = -4; x < 4; x++) {
       const chunkData = generateChunk(x, y);
       world.setChunk(x, y, chunkData);
     }
@@ -37,7 +48,6 @@ export async function run(gpuDevice: GPUDevice) {
 
   const onAnimationFrame = () => {
     requestAnimationFrame(onAnimationFrame);
-    renderer.render();
 
     for (const chunkIndex of world.dirtyChunks) {
       const chunk = world.getChunkByIndex(chunkIndex);
@@ -46,6 +56,25 @@ export async function run(gpuDevice: GPUDevice) {
       }
     }
     world.dirtyChunks.clear();
+
+    let speedX = 0;
+    let speedY = 0;
+    if (keysDown.has("ArrowLeft") || keysDown.has("KeyA")) speedX -= 1;
+    if (keysDown.has("ArrowRight") || keysDown.has("KeyD")) speedX += 1;
+    if (keysDown.has("ArrowUp") || keysDown.has("KeyW")) speedY += 1;
+    if (keysDown.has("ArrowDown") || keysDown.has("KeyS")) speedY -= 1;
+
+    const speedLength = Math.hypot(speedX, speedY);
+    if (speedLength !== 0) {
+      speedX /= speedLength;
+      speedY /= speedLength;
+    }
+
+    const movementSpeed = 0.01;
+    renderer.cameraX += speedX * movementSpeed;
+    renderer.cameraY += speedY * movementSpeed;
+
+    renderer.render();
   };
   onAnimationFrame();
 }
@@ -59,10 +88,15 @@ function generateChunk(chunkX: number, chunkY: number): ChunkData {
       const x = chunkX * CHUNK_SIZE + tileX;
       const y = chunkY * CHUNK_SIZE + tileY;
 
-      const scale = 0.1;
-      const noise = generateNoise(x * scale, y * scale);
+      const scale = 0.02;
+      const noise = (generateNoise(x * scale, y * scale) + 1) / 2;
 
-      data[i++] = Math.floor(noise * 2 + 2);
+      let tile = 1;
+      if (noise < 0.2) tile = 3;
+      else if (noise < 0.3) tile = 2;
+      else if (noise < 0.9) tile = 0;
+
+      data[i++] = tile;
     }
   }
 

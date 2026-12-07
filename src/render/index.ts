@@ -1,8 +1,8 @@
-import { Chunk, TILES_PER_CHUNK, type ChunkData } from "../world";
+import { Chunk, TILES_PER_CHUNK } from "../world";
 import { shadersText } from "./shaders";
 import { createTileTextureAtlas } from "./textures";
 
-const UNIFORM_SIZE = 16;
+const UNIFORM_SIZE = 4 * 6;
 const CHUNK_RENDERED_SIZE = 500;
 const CHUNK_DATA_SIZE = 8 + TILES_PER_CHUNK;
 
@@ -20,10 +20,14 @@ export class Renderer {
 
   private bindGroup: GPUBindGroup;
   private uniformBuffer: GPUBuffer;
+  private uniformData: ArrayBuffer = new ArrayBuffer(UNIFORM_SIZE);
   private chunksBuffer: GPUBuffer;
-  private chunksLength: number = 16;
+  private chunksLength: number = 64;
   private loadedChunks: Set<bigint> = new Set();
   private freeChunkSlots: number[] = Array.from({ length: this.chunksLength }, (_, i) => i);
+
+  cameraX = 0;
+  cameraY = 0;
 
   constructor(gpuDevice: GPUDevice, canvas: HTMLCanvasElement) {
     const canvasContext = canvas.getContext("webgpu");
@@ -97,7 +101,10 @@ export class Renderer {
       [TILE_TEXTURE_ATLAS.width, TILE_TEXTURE_ATLAS.height],
     );
 
-    const sampler = gpuDevice.createSampler();
+    const sampler = gpuDevice.createSampler({
+      magFilter: "nearest",
+      minFilter: "nearest",
+    });
 
     this.bindGroup = gpuDevice.createBindGroup({
       layout: this.renderPipeline.getBindGroupLayout(0),
@@ -124,31 +131,24 @@ export class Renderer {
     bufferData_i32[1] = chunk.y;
     bufferData_u8.set(chunk.data, 8);
 
-    console.log(freeSlot);
-    console.log(chunk.x, chunk.y);
-    console.log(bufferData_u8);
     this.gpuDevice.queue.writeBuffer(this.chunksBuffer, freeSlot * CHUNK_DATA_SIZE, bufferData);
   }
 
   resize(width: number, height: number) {
-    const scale = 2;
-    width /= scale;
-    height /= scale;
-
-    this.width = width;
-    this.height = height;
-
-    const uniformData = new ArrayBuffer(UNIFORM_SIZE);
-    const uniformData_u32 = new Uint32Array(uniformData);
-    const uniformData_f32 = new Float32Array(uniformData);
-    uniformData_u32[0] = width;
-    uniformData_u32[1] = height;
-    uniformData_f32[2] = CHUNK_RENDERED_SIZE;
-
-    this.gpuDevice.queue.writeBuffer(this.uniformBuffer, 0, uniformData);
+    const scale = 5;
+    this.width = width / scale;
+    this.height = height / scale;
   }
 
   render() {
+    const uniformData_f32 = new Float32Array(this.uniformData);
+    uniformData_f32[0] = this.width;
+    uniformData_f32[1] = this.height;
+    uniformData_f32[2] = CHUNK_RENDERED_SIZE;
+    uniformData_f32[4] = this.cameraX;
+    uniformData_f32[5] = this.cameraY;
+    this.gpuDevice.queue.writeBuffer(this.uniformBuffer, 0, this.uniformData);
+
     const commandEncoder = this.gpuDevice.createCommandEncoder();
 
     const colorAttachment = this.renderPassDescriptor.colorAttachments[0];

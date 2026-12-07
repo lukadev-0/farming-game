@@ -2,8 +2,9 @@ const CHUNK_SIZE: u32 = 16;
 const TILES_PER_CHUNK = CHUNK_SIZE * CHUNK_SIZE;
 
 struct Uniform {
-  resolution: vec2u,
+  resolution: vec2f,
   chunkRenderedSize: f32,
+  cameraPosition: vec2f,
 }
 
 struct Chunk {
@@ -41,8 +42,9 @@ fn vertex_main(
 
   var output: VertexOut;
   output.position = vec4f(
-    (vec2f(chunkPosition) + chunkUv)
+    ((vec2f(chunkPosition) + chunkUv)
       * vec2f(1.0, -1.0)
+      - uniform.cameraPosition)
       / vec2f(uniform.resolution)
       * uniform.chunkRenderedSize,
     0.0, 1.0
