@@ -1,9 +1,13 @@
 # Farming Game
 
+![Screenshot](.github/screenshot.png)
+
 Work in progress 2D tile based farming game.
 
 It's written in TypeScript and runs in the browser! It uses a custom renderer
 using WebGPU. I'm making this project to learn more about graphics programming!
+
+**Try it out:** [farm.lukadev.me](https://farm.lukadev.me)
 
 ## Development Progress
 
