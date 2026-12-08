@@ -18,7 +18,7 @@ struct VertexOut {
   @location(1) chunkUv: vec2f,
 }
 
-@group(0) @binding(0) var<uniform> uniform: Uniform;
+@group(0) @binding(0) var<uniform> uniformData: Uniform;
 @group(0) @binding(1) var<storage, read> chunks: array<Chunk>;
 @group(0) @binding(2) var textureSampler: sampler;
 @group(0) @binding(3) var tileTextureAtlas: texture_2d<f32>;
@@ -44,9 +44,9 @@ fn vertex_main(
   output.position = vec4f(
     ((vec2f(chunkPosition) + chunkUv)
       * vec2f(1.0, -1.0)
-      - uniform.cameraPosition)
-      / vec2f(uniform.resolution)
-      * uniform.chunkRenderedSize,
+      - uniformData.cameraPosition)
+      / vec2f(uniformData.resolution)
+      * uniformData.chunkRenderedSize,
     0.0, 1.0
   );
   output.chunkIndex = instanceIndex;
